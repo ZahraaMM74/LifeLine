@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LifeLine | ER Triage &amp; Priority Scheduling</title>
+<meta name="description" content="LifeLine: smart emergency-room triage with a min-heap priority queue and automatic aging.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--tx:#eafbf8;--mu:#8fb0b3;--ac:#2dd4bf;--ac2:#a78bfa;--gl:rgba(255,255,255,.055);--gb:rgba(255,255,255,.11);--c1:#ff4d6d;--c2:#ff9f1c;--c3:#ffd166;--c4:#06d6a0;--c5:#4cc9f0}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--tx);font:15px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;background:radial-gradient(1100px 560px at 8% -10%,#0f5560 0,transparent 62%),radial-gradient(900px 520px at 100% 0,#43206b 0,transparent 58%),#061418;background-attachment:fixed}
+h1,h2,.num,.rk{font-family:'Outfit',system-ui,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:22px}
+.glass{background:var(--gl);border:1px solid var(--gb);border-radius:18px;backdrop-filter:blur(16px);box-shadow:0 12px 36px rgba(0,0,0,.35)}
+button,select,input{font:inherit}
+button{border:0;border-radius:12px;padding:11px 18px;font-weight:600;cursor:pointer;color:#04211f;background:linear-gradient(135deg,var(--ac),#7dd3fc);transition:transform .15s,box-shadow .2s}
+button:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(45,212,191,.35)}button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ac2);outline-offset:2px}
+.ghost{background:var(--gl);color:var(--tx);border:1px solid var(--gb)}.ghost:hover{box-shadow:none;background:rgba(255,255,255,.12)}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 26px;margin-bottom:20px}
+.brand{display:flex;gap:14px;align-items:center}.logo{width:50px;height:50px;border-radius:15px;background:linear-gradient(135deg,var(--ac),var(--ac2));display:grid;place-items:center;box-shadow:0 0 26px rgba(45,212,191,.45)}
+.logo svg{width:30px;height:30px}.logo path{stroke-dasharray:60;animation:ecg 2.4s linear infinite}@keyframes ecg{from{stroke-dashoffset:60}to{stroke-dashoffset:-60}}
+h1{margin:0;font-size:1.45rem;font-weight:800;letter-spacing:-.4px}.sub{font-size:.82rem;color:var(--mu)}
+.hact{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chip{font-size:.78rem;padding:4px 12px;border-radius:99px;border:1px solid var(--gb)}.ok{color:var(--c4)}.bad{color:var(--c1)}
+.err{margin-bottom:16px;padding:12px 18px;border-radius:12px;background:rgba(255,77,109,.14);border:1px solid var(--c1)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+@media(max-width:800px){.stats{grid-template-columns:1fr 1fr}}
+.st{padding:14px 18px}.st span{font-size:.78rem;color:var(--mu)}.num{display:block;font-size:1.9rem;font-weight:800;line-height:1.15}
+.st:nth-child(2) .num{color:var(--c1)}.st:nth-child(3) .num{color:var(--c3)}.st:nth-child(4) .num{color:var(--ac)}
+#intake{padding:20px 22px;margin-bottom:20px;display:grid;grid-template-columns:1.1fr 2fr 1.1fr auto;gap:12px;align-items:end}
+@media(max-width:850px){#intake{grid-template-columns:1fr}}
+label{display:block;font-size:.8rem;color:var(--mu);margin-bottom:5px}
+input,select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--gb);background:rgba(4,20,24,.7);color:var(--tx)}
+select option{background:#0a2a33}
+input.bad-in{border-color:var(--c1);animation:sh .3s}@keyframes sh{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+#det{grid-column:1/-1;min-height:26px;font-size:.85rem;color:var(--mu)}
+.pill{display:inline-block;font-size:.76rem;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--c);color:#fff}.e3 .pill,.pill.e3{color:#3a2a00}
+.tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.tab{background:var(--gl);color:var(--mu);border:1px solid var(--gb);padding:8px 16px}.tab.on{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#04211f}
+.tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tools input{width:190px;padding:9px 12px}
+.fl{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.fl button{padding:5px 12px;font-size:.8rem;background:var(--gl);color:var(--tx);border:1px solid var(--gb)}.fl button.on{background:var(--c,var(--ac));color:#04211f;border-color:transparent}
+#queue,#hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.pt{display:grid;grid-template-columns:54px 1fr auto;gap:16px;align-items:center;padding:16px 20px 16px 14px;position:relative;overflow:hidden}
+.pt:before{content:'';position:absolute;left:0;top:0;bottom:0;width:7px;background:var(--c)}
+.pt.e1{border-color:var(--c1);background:linear-gradient(270deg,rgba(255,77,109,.2),var(--gl));box-shadow:0 0 28px rgba(255,77,109,.22)}
+.rk{font-size:1.9rem;font-weight:800;text-align:center;color:var(--c)}
+.nm{font-weight:600;font-size:1.02rem}.nm i{font-style:normal;color:var(--mu);font-weight:400;margin:0 8px 0 5px;font-size:.85rem}
+.nx{font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--ac);color:#04211f;margin-right:6px}
+.ag{font-size:.74rem;margin-left:6px;padding:2px 9px;border-radius:99px;border:1px solid var(--c3);color:var(--c3)}
+.cm{color:var(--mu);font-size:.9rem;margin-top:2px}.kv{font-size:.74rem;color:var(--mu);margin-top:6px;font-variant-numeric:tabular-nums}
+.sd{display:flex;align-items:center;gap:14px}.sd select{width:auto;padding:7px 10px;font-size:.82rem}
+.x{background:transparent;color:var(--mu);padding:6px 10px;border:1px solid var(--gb)}.x:hover{color:var(--c1);box-shadow:none}
+.rg{position:relative;width:60px;height:60px}.rg svg{width:100%;height:100%}.rg circle{fill:none;stroke-width:5}.rt{stroke:rgba(255,255,255,.1)}.rf{stroke:var(--c);stroke-linecap:round;transition:stroke-dashoffset .5s}
+.tm{position:absolute;inset:0;display:grid;place-items:center;font-size:.78rem;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.pt{grid-template-columns:40px 1fr}.sd{grid-column:1/-1;justify-content:space-between}}
+.empty{padding:40px;text-align:center;color:var(--mu);border:1px dashed var(--gb);border-radius:16px}
+.hp{padding:20px}#tree{width:100%;max-width:760px;margin:auto;display:block}#tree line{stroke:rgba(255,255,255,.25);stroke-width:1.5}
+.nd{transition:transform .45s cubic-bezier(.3,.9,.3,1)}.nd circle{fill:var(--c);stroke:rgba(255,255,255,.7);stroke-width:2}.nd.hl circle{stroke:#fff;stroke-width:4}
+.nd text{font:700 11px 'Outfit';fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}.nd.e3 text{fill:#3a2a00}
+#arr{display:flex;gap:5px;overflow-x:auto;padding:10px 0}.c{flex:0 0 auto;min-width:44px;text-align:center;font-size:.78rem;font-weight:700;padding:4px;border-radius:8px;background:var(--c);color:#fff}.c.e3{color:#3a2a00}.c.hl{outline:2px solid #fff}
+.c em{display:block;font-style:normal;font-weight:400;font-size:.65rem;opacity:.85}#inspect{color:var(--mu);font-size:.88rem;min-height:3em}#inspect b{color:var(--tx)}
+.e1{--c:var(--c1)}.e2{--c:var(--c2)}.e3{--c:var(--c3)}.e4{--c:var(--c4)}.e5{--c:var(--c5)}
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,30px);opacity:0;transition:.3s;padding:12px 22px;border-radius:14px;background:#0b2e36;border:1px solid var(--c,var(--ac));z-index:9;pointer-events:none}#toast.on{opacity:1;transform:translate(-50%,0)}
+#intake{position:relative;z-index:5}.pw{position:relative}#sg{position:absolute;z-index:20;left:0;right:0;top:100%;margin:6px 0 0;padding:6px;list-style:none;background:#0b2e36;border:1px solid var(--gb);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.55)}#sg li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 12px;border-radius:9px;cursor:pointer}#sg li.on,#sg li:hover{background:rgba(255,255,255,.1)}#sg small{color:var(--mu);margin-left:6px}
+.crit{margin-bottom:16px;padding:14px 22px;border-radius:14px;background:linear-gradient(90deg,#a30f2d,#ff4d6d);font-weight:700;box-shadow:0 0 30px rgba(255,77,109,.45)}.pt.e1{background:linear-gradient(270deg,rgba(255,77,109,.42),rgba(110,8,32,.55));border-color:var(--c1)}.pt.e1 .cm,.pt.e1 .kv{color:#ffc2cd}
+
+.note{padding:10px 18px;margin-bottom:16px;font-size:.8rem;color:var(--mu);line-height:1.6}.note b{color:var(--tx)}
+.ab{padding:22px;display:grid;gap:18px}.ab h2{margin:0 0 6px;font-size:1.15rem}.ab p,.ab li{color:var(--mu);margin:4px 0;line-height:1.7}.ab b{color:var(--tx)}
+.abg{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:800px){.abg{grid-template-columns:1fr}}
+.abg>div{padding:16px 18px;border-radius:14px;border:1px solid var(--gb);background:rgba(255,255,255,.03)}
+.ab table{width:100%;border-collapse:collapse;font-size:.88rem}.ab th,.ab td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--gb);color:var(--mu)}.ab th{color:var(--tx)}.ab td:first-child{color:var(--tx);font-weight:600}
+.ab code{background:rgba(255,255,255,.08);padding:1px 7px;border-radius:6px;color:var(--ac)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="glass">
+  <div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none" stroke="#04211f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17h7l3-9 5 17 3-8h10"/></svg></div>
+  <div><h1>LifeLine</h1><div class="sub">Always the right patient next: prioritizes by severity and waiting time, so no one is forgotten.</div></div></div>
+  <div class="hact"><span id="conn" hidden></span><button class="ghost" id="mute" type="button">Sound on</button><button class="ghost" id="reset" type="button" title="Clear everything and start a fresh demo">Reset demo</button><button id="call" type="button" title="Shortcut: N">Call next patient</button></div>
+</header>
+<div id="crit" class="crit" hidden role="alert"></div>
+<div class="stats">
+  <div class="glass st"><span>Waiting</span><b class="num" id="s1">0</b></div>
+  <div class="glass st"><span>Critical (ESI 1)</span><b class="num" id="s2">0</b></div>
+  <div class="glass st"><span>Aged past target</span><b class="num" id="s3">0</b></div>
+  <div class="glass st"><span>Average wait</span><b class="num" id="s4">00:00</b></div>
+</div>
+<form id="intake" class="glass" novalidate>
+  <div><label for="pn">Patient name</label><input id="pn" autocomplete="off" placeholder="e.g. Zahraa Ali"></div>
+  <div class="pw"><label for="pc">Clinical condition</label><input id="pc" autocomplete="off" role="combobox" aria-controls="sg" placeholder="Type a condition: chest pain, fever, fracture..."><ul id="sg" role="listbox" hidden></ul></div>
+  <div><label for="ps">Severity</label><select id="ps"><option value="auto">Auto-detect</option><option value="1">ESI 1 Critical</option><option value="2">ESI 2 Emergent</option><option value="3">ESI 3 Urgent</option><option value="4">ESI 4 Less urgent</option><option value="5">ESI 5 Non-urgent</option></select></div>
+  <button>Register patient</button><div id="det"></div>
+</form>
+<div class="tabs">
+  <button class="tab on" data-tab="q" type="button">Queue</button><button class="tab" data-tab="h" type="button">Heap view</button><button class="tab" data-tab="t" type="button">Treated <span id="tc">0</span></button>
+  <div class="tools"><input id="q" type="search" placeholder="Search name or condition"><button class="ghost" data-n="10" type="button" title="Floyd O(n) build">+10 batch</button><button class="ghost" data-n="50" type="button" title="Floyd O(n) build">+50 batch</button></div>
+</div>
+<div id="v-q"><div class="fl" id="fl"></div><ol id="queue"></ol></div>
+<div id="v-h" hidden class="glass hp"><svg id="tree" viewBox="0 0 440 290" role="img" aria-label="Binary heap tree"><g id="edges"></g><g id="nodes"></g></svg><div id="arr"></div><div id="inspect"></div></div>
+<div id="v-t" hidden><ol id="hist"></ol></div>
+</div>
+<div id="toast"></div>
+<script>
+const TW=[0,0,15,30,45,60],COL=['','#ff4d6d','#ff9f1c','#ffd166','#06d6a0','#4cc9f0'],LV=['','Critical','Emergent','Urgent','Less urgent','Non-urgent'];
+let S={heap:[],order:[],swaps:0},sig='',muted=false,ctx=null,alarm=null,tab='q',flt=0,hist=[],tt=0;
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mmss=w=>String(Math.floor(w/60)).padStart(2,'0')+':'+String(Math.floor(w%60)).padStart(2,'0');
+function toast(m,c){const t=$('toast');t.textContent=m;t.style.setProperty('--c',c||'#2dd4bf');t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function showErr(){}
+const DX=[['Cardiac arrest',1],['Heart attack',1],['Severe bleeding',1],['Not breathing',1],['Unconscious',1],['Choking',1],['Anaphylaxis',1],['Overdose',1],['Seizure',1],['Gunshot wound',1],['Severe trauma',1],
+['Chest pain',2],['Stroke symptoms',2],['Difficulty breathing',2],['Asthma attack',2],['Severe burn',2],['Severe allergic reaction',2],['Fainting',2],['Confusion',2],['Low blood sugar',2],['Hypertensive crisis',2],['Suicidal thoughts',2],
+['Abdominal pain',3],['High fever',3],['Fracture',3],['Vomiting',3],['Appendicitis',3],['Kidney stone',3],['Dehydration',3],['Infection',3],['Migraine',3],['Dizziness',3],
+['Ankle sprain',4],['Deep cut',4],['Wrist pain',4],['Earache',4],['Bruise',4],['Minor burn',4],['Back pain',4],['Urinary infection',4],['Eye irritation',4],
+['Sore throat',5],['Cough',5],['Rash',5],['Common cold',5],['Runny nose',5],['Prescription refill',5],['Mild headache',5],['Minor swelling',5]];
+function detect(t){const q=t.trim().toLowerCase();let b=null;
+ for(const d of DX){const k=d[0].toLowerCase();if(q.includes(k)&&(!b||k.length>b[0]))b=[k.length,d[1]]}
+ return b?b[1]:rx(t)}
+function rx(t){t=t.toLowerCase();
+ if(/cardiac|arrest|heart attack|bleeding|hemorrhage|unconscious|coma|choking|shock|gunshot|stab|not breathing|seizure|anaphylaxis|overdose|critical/.test(t))return 1;
+ if(/chest|breathing|shortness of breath|stroke|burn|severe pain|fainting|confusion|suicidal|allergic|asthma|blood/.test(t))return 2;
+ if(/abdominal|stomach|fever|fracture|broken|vomiting|infection|migraine|dehydration|kidney|appendicitis|dizz/.test(t))return 3;
+ if(/sprain|laceration|cut|ankle|wrist|bruise|earache|sore throat|cough|rash|swelling|stitches/.test(t))return 4;return 5}
+const NM=['Ali','Sara','Omar','Huda','Zaid','Noor','Layla','Hassan','Mariam','Yousif'],SK='lifeline-er-v1';
+const key=p=>[p.esi==1?0:1,p.arrival+TW[p.esi],p.seq];
+/* min-heap on the composite key (tier, deadline, seq). pos = optional pid -> index map. s = swap counter */
+const H=(arr,pos)=>{let s=0;
+ const lt=(x,y)=>{const A=key(x),B=key(y);for(let i=0;i<3;i++)if(A[i]!==B[i])return A[i]<B[i];return false};
+ const sp=(i,j)=>{[arr[i],arr[j]]=[arr[j],arr[i]];if(pos){pos.set(arr[i].pid,i);pos.set(arr[j].pid,j)}s++};
+ const up=i=>{while(i>0){const p=(i-1)>>1;if(!lt(arr[i],arr[p]))break;sp(i,p);i=p}return i};
+ const dn=i=>{for(;;){const l=2*i+1,r=l+1;let m=i;if(l<arr.length&&lt(arr[l],arr[m]))m=l;if(r<arr.length&&lt(arr[r],arr[m]))m=r;if(m===i)break;sp(i,m);i=m}return i};
+ const rm=i=>{const l=arr.length-1;if(i!==l)sp(i,l);const p=arr.pop();if(pos)pos.delete(p.pid);if(i<arr.length&&up(i)===i)dn(i);return p};
+ return{lt,up,dn,rm,get s(){return s}}};
+const LOC=(()=>{let a=[],seq=0,id=1,base=0,T0=Date.now(),pos=new Map(),op={name:'state',swaps:0,note:''};
+ try{const s=JSON.parse(sessionStorage.getItem(SK)||'null');if(s&&Array.isArray(s.a)){a=s.a;seq=s.seq;id=s.id;base=s.sw||0;T0=s.T0||T0;(s.hist||[]).forEach(h=>hist.push(h))}}catch(e){}
+ a.forEach((p,i)=>pos.set(p.pid,i));
+ let h=H(a,pos);
+ const t=()=>(Date.now()-T0)/1000;
+ const out=()=>({now:t(),swaps:base+h.s,op,heap:a.map(p=>({...p,tier:key(p)[0],deadline:key(p)[1]})),order:[...a].sort((x,y)=>h.lt(x,y)?-1:h.lt(y,x)?1:0).map(p=>p.pid)});
+ const save=()=>{try{sessionStorage.setItem(SK,JSON.stringify({a,seq,id,sw:base+h.s,T0,hist}))}catch(e){}};
+ return{t,save,run(path,q){const b=h.s;
+  if(path==='push'){const p={pid:'P'+id++,name:q.name,esi:Math.min(5,Math.max(1,+q.esi||5)),complaint:q.complaint,arrival:t(),seq:seq++};a.push(p);pos.set(p.pid,a.length-1);h.up(a.length-1);op={name:'push',swaps:h.s-b,note:p.pid+' '+p.name+' as ESI-'+p.esi}}
+  else if(path==='pop'&&a.length){const p=h.rm(0);op={name:'pop',swaps:h.s-b,note:p.pid+' '+p.name}}
+  else if(path==='remove'){if(pos.has(q.pid)){h.rm(pos.get(q.pid));op={name:'remove',swaps:h.s-b,note:q.pid}}}
+  else if(path==='reclassify'){if(pos.has(q.pid)){const i=pos.get(q.pid);a[i].esi=Math.min(5,Math.max(1,+q.esi||5));if(h.up(i)===i)h.dn(i);op={name:'reclassify',swaps:h.s-b,note:q.pid+' to ESI-'+a[i].esi}}}
+  else if(path==='bulk'){const n=Math.min(500,Math.max(1,+q.n||10)),batch=[];
+   for(let i=0;i<n;i++){const d=DX[Math.random()*DX.length|0];batch.push({pid:'P'+id++,name:NM[Math.random()*NM.length|0],esi:d[1],complaint:d[0],arrival:t()-Math.random()*40,seq:seq++})}
+   const c=a.slice(),hs=H(c);batch.forEach(p=>{c.push(p);hs.up(c.length-1)});
+   batch.forEach(p=>{a.push(p);pos.set(p.pid,a.length-1)});
+   const b2=h.s;for(let i=a.length>>1;i-->0;)h.dn(i);const fl=h.s-b2;
+   op={name:'bulk',swaps:fl,note:n+' patients: Floyd '+fl+' swaps vs '+hs.s+' by repeated insertion'}}
+  else if(path==='reset'){a.length=0;pos.clear();seq=0;id=1;base=0;T0=Date.now();h=H(a,pos);hist.length=0;op={name:'reset',swaps:0,note:'Demo reset'}}
+  return out()}}})();
+const now=()=>LOC.t();
+function api(path,params){
+ const d=LOC.run(path,params||{});
+ try{
+  if(path==='pop'&&S.order.length){const p=S.heap.find(x=>x.pid===S.order[0]);hist.unshift({p,w:now()-p.arrival});toast('Admitted: '+p.name,COL[p.esi])}
+  if(path==='reset'){sig='';toast('Demo reset','#a78bfa')}
+  if(path!=='state')LOC.save();
+  $('tc').textContent=hist.length;
+  sync(d);
+  if(path==='push'&&d.op&&d.op.note)toast('Registered '+d.op.note,'#2dd4bf');
+  if(path==='bulk'&&d.op&&d.op.note)toast(d.op.note,'#a78bfa');
+  if(path==='reclassify'&&d.op&&d.op.note)toast('Reclassified '+d.op.note,'#ffd166')
+ }catch(e){console.error(e)}}
+function sync(d){S=d;render()}
+function vis(L){const q=$('q').value.trim().toLowerCase();return L.filter(p=>(!flt||p.esi===flt)&&(!q||(p.name+p.pid+p.complaint).toLowerCase().includes(q)))}
+function render(){
+ const M=new Map(S.heap.map(p=>[p.pid,p])),L=S.order.map(id=>M.get(id)),V=vis(L);
+ const s=S.order.join()+S.heap.map(p=>p.esi).join()+'|'+flt+$('q').value+'|'+hist.length;
+ if(s!==sig){sig=s;
+  $('fl').innerHTML=['All',1,2,3,4,5].map((n,i)=>`<button type="button" data-f="${i}" class="${flt===i?'on':''}" style="${i?'--c:'+COL[i]:''}">${i?'ESI '+n+' ('+L.filter(p=>p.esi===i).length+')':'All ('+L.length+')'}</button>`).join('');
+  $('queue').innerHTML=V.length?V.map(p=>{const i=L.indexOf(p);return`<li class="pt glass e${p.esi}" data-pid="${p.pid}"><b class="rk">${i+1}</b><div><div class="nm">${i?'':'<span class="nx">NEXT</span>'}${esc(p.name)}<i>${p.pid}</i><span class="pill e${p.esi}">ESI ${p.esi} ${LV[p.esi]}</span><span class="ag" hidden>Aged: priority boosted</span></div><div class="cm">${esc(p.complaint)}</div><div class="kv">Waiting <b class="wt">00:00</b> &middot; key (tier ${p.tier}, deadline ${(+p.deadline).toFixed(0)}s, seq ${p.seq})</div></div><div class="sd"><div class="rg"><svg viewBox="0 0 52 52"><circle class="rt" cx="26" cy="26" r="22"/><circle class="rf" cx="26" cy="26" r="22" stroke-dasharray="138.2" stroke-dashoffset="138.2" transform="rotate(-90 26 26)"/></svg><span class="tm">00:00</span></div><select data-re aria-label="Reclassify">${[1,2,3,4,5].map(n=>`<option value="${n}" ${n==p.esi?'selected':''}>${n==p.esi?'ESI '+n:'Move to ESI '+n}</option>`).join('')}</select><button class="x" data-rm type="button">Remove</button></div></li>`}).join(''):`<div class="empty">${L.length?'No patients match this filter.':'No patients waiting. Register one above or load a demo batch.'}</div>`;
+  $('hist').innerHTML=hist.length?hist.map(h=>`<li class="glass pt e${h.p.esi}"><b class="rk">✓</b><div><div class="nm">${esc(h.p.name)}<i>${h.p.pid}</i><span class="pill e${h.p.esi}">ESI ${h.p.esi}</span></div><div class="cm">${esc(h.p.complaint)}</div></div><div class="tm" style="position:static">waited ${mmss(h.w)}</div></li>`).join(''):'<div class="empty">Nobody has been admitted yet.</div>';
+  try{drawTree()}catch(e){console.error(e)}
+  const cr=L.filter(p=>p.esi===1);$('crit').hidden=!cr.length;$('crit').textContent=cr.length?'CRITICAL: '+cr.map(p=>p.name+' ('+p.complaint+')').join(' | ')+'. Immediate attention required.':'';
+  alarmCheck()}
+ tick()}
+function drawTree(){
+ const nodes=$('nodes'),edges=$('edges'),keep=new Set(),NS='http://www.w3.org/2000/svg';edges.innerHTML='';
+ const pos=i=>{const l=Math.floor(Math.log2(i+1)),k=i+1-(1<<l);return[(k+.5)/(1<<l)*440,26+l*60]};
+ S.heap.slice(0,31).forEach((p,i)=>{const[x,y]=pos(i);keep.add(p.pid);
+  if(i){const[px,py]=pos((i-1)>>1),ln=document.createElementNS(NS,'line');ln.setAttribute('x1',px);ln.setAttribute('y1',py);ln.setAttribute('x2',x);ln.setAttribute('y2',y);edges.appendChild(ln)}
+  let g=[...nodes.children].find(n=>n.dataset.pid===p.pid);
+  if(!g){g=document.createElementNS(NS,'g');g.dataset.pid=p.pid;const c=document.createElementNS(NS,'circle'),t=document.createElementNS(NS,'text');t.textContent=p.pid.slice(1);g.append(c,t);nodes.appendChild(g)}
+  g.setAttribute('class','nd e'+p.esi);g.style.setProperty('--c',COL[p.esi]);g.firstChild.setAttribute('r',i<15?15:11);g.style.transform=`translate(${x}px,${y}px)`});
+ [...nodes.children].forEach(g=>{if(!keep.has(g.dataset.pid))g.remove()});
+ $('arr').innerHTML=S.heap.map((p,i)=>`<span class="c e${p.esi}" style="--c:${COL[p.esi]}" data-pid="${p.pid}"><em>${i}</em>${p.pid}</span>`).join('')}
+function tick(){
+ const t=now();let ag=0,sum=0;
+ const M=new Map(S.heap.map(p=>[p.pid,p]));
+ document.querySelectorAll('.pt[data-pid]').forEach(li=>{const p=M.get(li.dataset.pid);if(!p)return;
+  const w=Math.max(0,t-p.arrival),ed=p.esi>1&&w>=TW[p.esi],f=p.esi==1?1:Math.min(1,w/TW[p.esi]);
+  li.querySelector('.tm').textContent=mmss(w);li.querySelector('.wt').textContent=mmss(w);li.querySelector('.rf').style.strokeDashoffset=138.2*(1-f);li.querySelector('.ag').hidden=!ed});
+ S.heap.forEach(p=>{const w=Math.max(0,t-p.arrival);sum+=w;if(p.esi>1&&w>=TW[p.esi])ag++});
+ $('s1').textContent=S.heap.length;$('s2').textContent=S.heap.filter(p=>p.esi==1).length;$('s3').textContent=ag;$('s4').textContent=S.heap.length?mmss(sum/S.heap.length):'00:00'}
+function hl(pid){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));
+ const i=S.heap.findIndex(p=>p.pid===pid),ins=$('inspect');
+ if(i<0){ins.textContent='Hover a node or cell to see its array index, parent and priority key.';return}
+ document.querySelectorAll(`[data-pid="${pid}"]`).forEach(e=>e.classList.add('hl'));
+ const p=S.heap[i];ins.innerHTML=`<b>${esc(p.name)}</b> sits at index <b>${i}</b>, ${i?'parent <b>'+S.heap[(i-1)>>1].pid+'</b>':'the root of the heap'}. Key = (tier <b>${p.tier}</b>, deadline <b>${(+p.deadline).toFixed(1)}s</b>, seq <b>${p.seq}</b>), compared left to right.`}
+document.addEventListener('mouseover',e=>{if(tab==='h'){const el=e.target.closest('[data-pid]');if(el)hl(el.dataset.pid)}});
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));['q','h','t'].forEach(k=>$('v-'+k).hidden=k!==tab);hl(null)});
+$('fl').onclick=e=>{if(e.target.dataset.f){flt=+e.target.dataset.f;sig='';render()}};
+$('q').oninput=()=>{sig='';render()};
+$('queue').addEventListener('click',e=>{const li=e.target.closest('.pt');if(li&&e.target.dataset.rm!==undefined)api('remove',{pid:li.dataset.pid})});
+$('queue').addEventListener('change',e=>{const li=e.target.closest('.pt');if(li&&e.target.dataset.re!==undefined)api('reclassify',{pid:li.dataset.pid,esi:e.target.value})});
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>api('bulk',{n:b.dataset.n}));
+$('call').onclick=()=>{S.order.length?api('pop'):toast('The queue is empty','#ff9f1c')};
+document.addEventListener('keydown',e=>{if((e.key==='n'||e.key==='N')&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))$('call').click()});
+let sgI=-1,sgL=[],picked=false;
+function sugg(){const q=$('pc').value.trim().toLowerCase(),sw=d=>d[0].toLowerCase().startsWith(q);
+ sgL=q?DX.filter(d=>d[0].toLowerCase().includes(q)).sort((a,b)=>sw(b)-sw(a)).slice(0,6):[];sgI=-1;
+ $('sg').hidden=!sgL.length;$('sg').innerHTML=sgL.map((d,i)=>`<li role="option" data-i="${i}"><span>${d[0]}</span><span class="pill e${d[1]}">ESI ${d[1]}</span></li>`).join('')}
+function pick(i){const d=sgL[i];if(!d)return;$('pc').value=d[0];$('ps').value=d[1];picked=true;$('sg').hidden=true;upd();$('pc').focus()}
+function mark(){[...$('sg').children].forEach((li,i)=>li.classList.toggle('on',i===sgI))}
+$('pc').addEventListener('input',()=>{if(picked){$('ps').value='auto';picked=false}upd();sugg()});
+$('pc').addEventListener('keydown',e=>{if($('sg').hidden)return;
+ if(e.key==='ArrowDown'){e.preventDefault();sgI=(sgI+1)%sgL.length;mark()}
+ else if(e.key==='ArrowUp'){e.preventDefault();sgI=(sgI-1+sgL.length)%sgL.length;mark()}
+ else if(e.key==='Enter'&&sgI>=0){e.preventDefault();pick(sgI)}else if(e.key==='Escape')$('sg').hidden=true});
+$('sg').addEventListener('mousedown',e=>{e.preventDefault();const li=e.target.closest('li');if(li)pick(+li.dataset.i)});
+$('pc').addEventListener('blur',()=>setTimeout(()=>$('sg').hidden=true,100));$('ps').addEventListener('change',upd);
+function upd(){const c=$('pc').value.trim(),v=$('ps').value,e=v==='auto'?detect(c):+v;
+ $('det').innerHTML=c||v!=='auto'?`${v==='auto'?'Auto-detected':'Selected'}: <span class="pill e${e}">ESI ${e} ${LV[e]}</span> target wait ${e==1?'immediate':TW[e]+'s'}`:''}
+$('intake').addEventListener('submit',e=>{e.preventDefault();ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();
+ const n=$('pn').value.trim(),c=$('pc').value.trim(),v=$('ps').value;
+ $('pn').classList.toggle('bad-in',!n);$('pc').classList.toggle('bad-in',!c);
+ if(!n||!c){toast('Enter the patient name and condition first','#ff4d6d');(n?$('pc'):$('pn')).focus();return}
+ api('push',{name:n,complaint:c,esi:v==='auto'?detect(c):v});
+ $('pn').value=$('pc').value='';$('ps').value='auto';picked=false;$('sg').hidden=true;upd();$('pn').focus()});
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'Sound off':'Sound on';alarmCheck()};
+function alarmCheck(){const on=!muted&&ctx&&S.heap.some(p=>p.esi==1);
+ if(on&&!alarm){const b=()=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='square';o.frequency.setValueAtTime(900,t);o.frequency.setValueAtTime(650,t+.25);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g);g.connect(ctx.destination);o.start();o.stop(t+.5)};b();alarm=setInterval(b,1000)}
+ else if(!on&&alarm){clearInterval(alarm);alarm=null}}
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)()}if(ctx.state==='suspended')ctx.resume();alarmCheck()}));
+$('reset').onclick=()=>api('reset');
+hl(null);api('state');setInterval(()=>{try{tick()}catch(e){}},500);
+</script>
+</body>
+</html>
